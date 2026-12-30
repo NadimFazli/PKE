@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0b0d12">
+<title>Voice Striker</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { height: 100%; }
+  body {
+    height: 100%;
+    height: 100dvh;
+    background: #0b0d12;
+    color: #e8edf5;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    padding: 16px;
+    overflow: hidden;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .app {
+    width: 100%;
+    max-width: 520px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ---- Top bar ---- */
+  .top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-variant-numeric: tabular-nums;
+  }
+  .timer {
+    font-size: 2rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+  }
+  .meta {
+    font-size: 0.78rem;
+    color: #7a8699;
+  }
+
+  /* ---- Progress ---- */
+  .progress {
+    width: 100%;
+    height: 4px;
+    background: #1b2130;
+    border-radius: 999px;
+    margin: 14px 0 0;
+    overflow: hidden;
+  }
+  .bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #3b82f6, #22d3ee);
+    border-radius: 999px;
+    transition: width 0.15s linear;
+  }
+
+  /* ---- Stage ---- */
+  .stage {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    min-height: 0;
+    padding: 8px 0;
+  }
+  .label {
+    font-size: 0.7rem;
+    letter-spacing: 0.28em;
+    color: #6b7688;
+    margin-bottom: 14px;
+    text-transform: uppercase;
+  }
+  .call {
+    font-size: clamp(1.7rem, 7.5vw, 3rem);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: 0.01em;
+    word-break: break-word;
+    hyphens: auto;
+    padding: 0 4px;
+  }
+  .call.flash {
+    animation: flash 0.55s ease-out;
+  }
+  @keyframes flash {
+    0%   { color: #22d3ee; transform: scale(1.08); text-shadow: 0 0 34px rgba(34,211,238,.65); }
+    100% { color: #e8edf5; transform: scale(1);    text-shadow: none; }
+  }
+
+  /* ---- Controls ---- */
+  .controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .durations {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .durations button {
+    flex: 1 1 64px;
+    min-width: 64px;
+    padding: 10px 8px;
+    background: #151a24;
+    border: 1px solid #222a38;
+    color: #b9c4d4;
+    border-radius: 10px;
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+  }
+  .durations button.active {
+    background: #1d3a5f;
+    border-color: #2f6fb8;
+    color: #e8f1ff;
+  }
+  .durations input {
+    width: 84px;
+    flex: 0 0 auto;
+    padding: 10px 6px;
+    background: #151a24;
+    border: 1px solid #222a38;
+    color: #e8edf5;
+    border-radius: 10px;
+    font-size: 0.82rem;
+    text-align: center;
+    -moz-appearance: textfield;
+  }
+  .durations input::-webkit-outer-spin-button,
+  .durations input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  .durations input::placeholder { color: #5c6678; }
+
+  .buttons {
+    display: flex;
+    gap: 8px;
+  }
+  .buttons button {
+    flex: 1;
+    padding: 14px 8px;
+    border-radius: 12px;
+    border: 1px solid #222a38;
+    background: #151a24;
+    color: #e8edf5;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.12s, background 0.12s;
+  }
+  .buttons button.primary {
+    background: #2563eb;
+    border-color: #2563eb;
+  }
+  .buttons button:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+  #muteBtn {
+    flex: 0 0 58px;
+    font-size: 1.1rem;
+  }
+
+  @media (max-height: 560px) {
+    .timer { font-size: 1.6rem; }
+    .call  { font-size: clamp(1.4rem, 7vw, 2.2rem); }
+    .buttons button { padding: 11px 8px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="top">
+    <div class="timer" id="timer">00:00</div>
+    <div class="meta" id="meta">Ready</div>
+  </div>
+
+  <div class="progress"><div class="bar" id="bar"></div></div>
+
+  <div class="stage">
+    <div class="label" id="stageLabel">GET READY</div>
+    <div class="call" id="call">READY</div>
+  </div>
+
+  <div class="controls">
+    <div class="durations" id="durations">
+      <button data-min="15">15 min</button>
+      <button data-min="30" class="active">30 min</button>
+      <button data-min="60">1 hour</button>
+      <button data-min="120">2 hours</button>
+      <input id="customMin" type="number" min="1" max="600" placeholder="Custom">
+    </div>
+    <div class="buttons">
+      <button id="startBtn" class="primary">Start</button>
+      <button id="pauseBtn" disabled>Pause</button>
+      <button id="stopBtn" disabled>Stop</button>
+      <button id="muteBtn" title="Mute voice">🔊</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ============================================================
+     TUNABLES
+     ============================================================ */
+  const MIN_GAP_MS   = 3000;    // shortest pause between calls
+  const MAX_GAP_MS   = 7000;    // longest pause between calls
+  const REST_GAP_MS  = 12000;   // longer breather
+  const REST_EVERY   = 8;       // after every Nth call, use REST_GAP_MS
+  const COUNTDOWN_MS = 5000;    // total pre-workout countdown
+
+  const MOVES = [
+    'Jab', 'Cross', 'Hook', 'Uppercut',
+    'Front Kick', 'Roundhouse Kick', 'Side Kick', 'Back Kick'
+  ];
+  const SIDES = ['Left', 'Right'];
+
+  // Countdown speech schedule (ms after countdown start)
+  const COUNTDOWN_STEPS = [
+    { at: 0,    text: 'Get ready' },
+    { at: 1000, text: '3' },
+    { at: 2000, text: '2' },
+    { at: 3000, text: '1' },
+    { at: 4000, text: 'Go' }
+  ];
+
+  /* ============================================================
+     DOM
+     ============================================================ */
+  const $ = id => document.getElementById(id);
+  const timerEl    = $('timer');
+  const metaEl     = $('meta');
+  const barEl      = $('bar');
+  const callEl     = $('call');
+  const stageLabel = $('stageLabel');
+  const durationsEl = $('durations');
+  const customMin  = $('customMin');
+  const startBtn   = $('startBtn');
+  const pauseBtn   = $('pauseBtn');
+  const stopBtn    = $('stopBtn');
+  const muteBtn    = $('muteBtn');
+
+  /* ============================================================
+     STATE
+     ============================================================ */
+  let state = 'idle';           // idle | countdown | running | paused | done
+  let durationMs = 0;
+  let selectedMinutes = 30;
+  let endAt = 0;                // absolute timestamp when workout ends
+  let nextCallAt = 0;           // absolute timestamp of next call
+  let countdownStartAt = 0;
+  let countdownIndex = 0;
+  let pausedAt = 0;
+  let prePauseState = 'running';
+  let callCount = 0;
+  let lastMove = null;
+  let muted = false;
+  let tickHandle = null;
+  let wakeLock = null;
+  let chosenVoice = null;
+
+  /* ============================================================
+     HELPERS
+     ============================================================ */
+  function randInt(a, b) {
+    return Math.floor(Math.random() * (b - a + 1)) + a;
+  }
+
+  function fmt(ms) {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    const p = n => String(n).padStart(2, '0');
+    return h > 0 ? h + ':' + p(m) + ':' + p(sec) : p(m) + ':' + p(sec);
+  }
+
+  /* ============================================================
+     SPEECH
+     ============================================================ */
+  function loadVoices() {
+    if (!('speechSynthesis' in window)) return;
+    const v = window.speechSynthesis.getVoices();
+    if (!v.length) return;
+    chosenVoice =
+      v.find(x => /^en-US/i.test(x.lang) && /google|samantha|female/i.test(x.name)) ||
+      v.find(x => /^en-US/i.test(x.lang)) ||
+      v.find(x => /^en/i.test(x.lang)) ||
+      v[0];
+  }
+
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.onvoiceschanged = loadVoices;
+    loadVoices();
+  }
+
+  function speak(text) {
+    if (muted) return;
+    if (!('speechSynthesis' in window)) return;
+    try {
+      const synth = window.speechSynthesis;
+      if (!chosenVoice) loadVoices();
+
+      const u = new SpeechSynthesisUtterance(text);
+      if (chosenVoice) u.voice = chosenVoice;
+      u.lang  = chosenVoice ? chosenVoice.lang : 'en-US';
+      u.rate  = 1.0;
+      u.pitch = 1.0;
+      u.volume = 1.0;
+
+      // Avoid Chrome's cancel-then-speak race
+      if (synth.speaking || synth.pending) {
+        synth.cancel();
+        setTimeout(() => { try { synth.speak(u); } catch (e) {} }, 60);
+      } else {
+        synth.speak(u);
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  /* ============================================================
+     CALL SELECTION
+     ============================================================ */
+  function pickCall() {
+    let move;
+    do {
+      move = MOVES[Math.floor(Math.random() * MOVES.length)];
+    } while (move === lastMove && MOVES.length > 1);
+
+    const side = SIDES[Math.floor(Math.random() * SIDES.length)];
+    return { full: side + ' ' + move, move: move };
+  }
+
+  function setCallText(txt, flash) {
+    callEl.textContent = txt;
+    if (flash) {
+      callEl.classList.remove('flash');
+      void callEl.offsetWidth;   // force reflow
+      callEl.classList.add('flash');
+    }
+  }
+
+  /* ============================================================
+     DISPLAY
+     ============================================================ */
+  function updateDisplay(now) {
+    const remaining = Math.max(0, endAt - now);
+    const elapsed = Math.max(0, Math.min(durationMs, durationMs - remaining));
+    timerEl.textContent = fmt(remaining);
+    barEl.style.width = (durationMs ? (elapsed / durationMs) * 100 : 0) + '%';
+    metaEl.textContent = 'Calls: ' + callCount + ' \u00B7 Total ' + fmt(durationMs);
+  }
+
+  function updateButtons() {
+    const isIdle = state === 'idle' || state === 'done';
+    const isActive = state === 'countdown' || state === 'running' || state === 'paused';
+
+    startBtn.disabled = !isIdle;
+    pauseBtn.disabled = !isActive;
+    pauseBtn.textContent = state === 'paused' ? 'Resume' : 'Pause';
+    stopBtn.disabled = !isActive;
+
+    durationsEl.style.display = isIdle ? 'flex' : 'none';
+  }
+
+  /* ============================================================
+     CORE TICK LOOP
+     ============================================================ */
+  function ensureTick() {
+    if (!tickHandle) tickHandle = setInterval(tick, 100);
+  }
+  function stopTick() {
+    if (tickHandle) { clearInterval(tickHandle); tickHandle = null; }
+  }
+
+  function tick() {
+    const now = Date.now();
+
+    /* ---------- COUNTDOWN ---------- */
+    if (state === 'countdown') {
+      while (
+        countdownIndex < COUNTDOWN_STEPS.length &&
+        now >= countdownStartAt + COUNTDOWN_STEPS[countdownIndex].at
+      ) {
+        const step = COUNTDOWN_STEPS[countdownIndex++];
+        speak(step.text);
+        if (step.text !== 'Get ready') setCallText(step.text, true);
+      }
+
+      updateDisplay(now);
+
+      if (now >= countdownStartAt + COUNTDOWN_MS) {
+        state = 'running';
+        nextCallAt = now;
+        stageLabel.textContent = 'NEXT MOVE';
+        updateButtons();
+      }
+    }
+
+    /* ---------- RUNNING ---------- */
+    if (state === 'running') {
+      updateDisplay(now);
+
+      if (now >= endAt) { finish(); return; }
+
+      if (now >= nextCallAt) {
+        doCall(now);
+      }
+    }
+  }
+
+  function doCall(now) {
+    const c = pickCall();
+    lastMove = c.move;
+    callCount++;
+
+    setCallText(c.full.toUpperCase(), true);
+    speak(c.full);
+
+    const gap = (callCount % REST_EVERY === 0)
+      ? REST_GAP_MS
+      : randInt(MIN_GAP_MS, MAX_GAP_MS);
+
+    nextCallAt = now + gap;
+  }
+
+  /* ============================================================
+     LIFECYCLE
+     ============================================================ */
+  function start() {
+    if (state !== 'idle' && state !== 'done') return;
+
+    const mins = selectedMinutes;
+    if (!mins || mins < 1) return;
+
+    durationMs = mins * 60 * 1000;
+    const now = Date.now();
+
+    endAt = now + durationMs;
+    countdownStartAt = now;
+    countdownIndex = 0;
+    callCount = 0;
+    lastMove = null;
+    state = 'countdown';
+
+    stageLabel.textContent = 'STARTING IN';
+    callEl.textContent = 'READY';
+    callEl.classList.remove('flash');
+    timerEl.textContent = fmt(durationMs);
+    barEl.style.width = '0%';
+    metaEl.textContent = 'Calls: 0 \u00B7 Total ' + fmt(durationMs);
+
+    loadVoices();
+    requestWakeLock();
+    ensureTick();
+    updateButtons();
+
+    // Prime speech inside the click handler (needed by browser autoplay rules)
+    speak('Get ready');
+    countdownIndex = 1; // step 0 already spoken
+  }
+
+  function pause() {
+    if (state !== 'running' && state !== 'countdown') return;
+    prePauseState = state;
+    state = 'paused';
+    pausedAt = Date.now();
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+    updateButtons();
+  }
+
+  function resume() {
+    if (state !== 'paused') return;
+    const delta = Date.now() - pausedAt;
+    endAt += delta;
+    nextCallAt += delta;
+    countdownStartAt += delta;
+    state = prePauseState;
+    updateButtons();
+  }
+
+  function stop() {
+    state = 'idle';
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+    stopTick();
+    releaseWakeLock();
+
+    callCount = 0;
+    lastMove = null;
+    durationMs = 0;
+
+    stageLabel.textContent = 'GET READY';
+    callEl.textContent = 'READY';
+    callEl.classList.remove('flash');
+    timerEl.textContent = '00:00';
+    barEl.style.width = '0%';
+    metaEl.textContent = 'Ready';
+
+    updateButtons();
+  }
+
+  function finish() {
+    state = 'done';
+    stopTick();
+    releaseWakeLock();
+
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+    speak('Time. Workout complete.');
+
+    stageLabel.textContent = 'COMPLETE';
+    callEl.textContent = 'DONE';
+    callEl.classList.remove('flash');
+    timerEl.textContent = '00:00';
+    barEl.style.width = '100%';
+    metaEl.textContent = 'Calls: ' + callCount + ' \u00B7 Complete';
+
+    updateButtons();
+  }
+
+  /* ============================================================
+     WAKE LOCK
+     ============================================================ */
+  async function requestWakeLock() {
+    try {
+      if ('wakeLock' in navigator) {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener('release', () => { wakeLock = null; });
+      }
+    } catch (e) { /* ignore */ }
+  }
+  function releaseWakeLock() {
+    try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' &&
+        (state === 'running' || state === 'countdown')) {
+      if (!wakeLock) requestWakeLock();
+    }
+  });
+
+  /* ============================================================
+     DURATION PICKER
+     ============================================================ */
+  function highlightDuration(activeBtn) {
+    durationsEl.querySelectorAll('button[data-min]').forEach(b => {
+      b.classList.toggle('active', b === activeBtn);
+    });
+  }
+
+  durationsEl.querySelectorAll('button[data-min]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectedMinutes = parseInt(btn.dataset.min, 10);
+      customMin.value = '';
+      highlightDuration(btn);
+    });
+  });
+
+  customMin.addEventListener('input', () => {
+    const v = parseInt(customMin.value, 10);
+    if (!isNaN(v) && v >= 1 && v <= 600) {
+      selectedMinutes = v;
+      highlightDuration(null);
+    }
+  });
+
+  /* ============================================================
+     BUTTON WIRING
+     ============================================================ */
+  startBtn.addEventListener('click', () => {
+    const cv = parseInt(customMin.value, 10);
+    if (!isNaN(cv) && cv >= 1 && cv <= 600) selectedMinutes = cv;
+    start();
+  });
+
+  pauseBtn.addEventListener('click', () => {
+    if (state === 'paused') resume();
+    else pause();
+  });
+
+  stopBtn.addEventListener('click', stop);
+
+  muteBtn.addEventListener('click', () => {
+    muted = !muted;
+    muteBtn.textContent = muted ? '🔇' : '🔊';
+    muteBtn.title = muted ? 'Unmute voice' : 'Mute voice';
+    if (muted) {
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+    }
+  });
+
+  /* ============================================================
+     INIT
+     ============================================================ */
+  updateButtons();
+  timerEl.textContent = fmt(selectedMinutes * 60000);
+
+})();
+</script>
+</body>
+</html>
